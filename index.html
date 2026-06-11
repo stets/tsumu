@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>積む TSUMU — a stacking meditation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@300;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #f6ead8;
+    --ink-dim: rgba(246, 234, 216, 0.55);
+    --accent: #f2b05e;
+    --sky-top: #141b33;
+    --sky-mid: #3d2c54;
+    --sky-low: #a05246;
+    --sky-glow: #e8975c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    background: linear-gradient(180deg,
+      var(--sky-top) 0%,
+      var(--sky-mid) 42%,
+      var(--sky-low) 78%,
+      var(--sky-glow) 100%);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* low sun disc */
+  body::before {
+    content: '';
+    position: fixed;
+    left: 50%;
+    bottom: -9vmin;
+    width: 38vmin;
+    height: 38vmin;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle,
+      rgba(255, 214, 156, 0.85) 0%,
+      rgba(255, 178, 110, 0.35) 45%,
+      transparent 70%);
+    pointer-events: none;
+  }
+
+  canvas#stage {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+
+  /* film grain */
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    z-index: 30;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* vignette */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 29;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10, 8, 20, 0.45) 100%);
+  }
+
+  .ui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+
+  /* ---------- score ---------- */
+  .score {
+    position: absolute;
+    top: 5vh;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    font-family: 'Shippori Mincho B1', serif;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .score.show { opacity: 1; }
+  .score .num {
+    font-size: clamp(64px, 13vmin, 120px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    text-shadow: 0 4px 30px rgba(20, 10, 40, 0.5);
+    transition: transform 0.12s ease;
+  }
+  .score .num.bump { transform: scale(1.12); }
+  .score .label {
+    margin-top: 6px;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 300;
+    font-size: 12px;
+    letter-spacing: 0.55em;
+    text-indent: 0.55em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+  }
+
+  .combo {
+    position: absolute;
+    top: calc(5vh + clamp(64px, 13vmin, 120px) + 38px);
+    left: 50%;
+    transform: translateX(-50%) translateY(6px);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.35em;
+    text-indent: 0.35em;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    white-space: nowrap;
+  }
+  .combo.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- title screen ---------- */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    transition: opacity 0.7s ease, visibility 0.7s;
+  }
+  .screen.hidden { opacity: 0; visibility: hidden; }
+
+  .title-kanji {
+    font-family: 'Shippori Mincho B1', serif;
+    font-weight: 800;
+    font-size: clamp(110px, 26vmin, 230px);
+    line-height: 1;
+    text-shadow: 0 8px 60px rgba(20, 10, 40, 0.6);
+    animation: float-in 1.2s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  .title-roman {
+    margin-top: 2vh;
+    font-family: 'Shippori Mincho B1', serif;
+    font-weight: 600;
+    font-size: clamp(20px, 3.4vmin, 32px);
+    letter-spacing: 0.9em;
+    text-indent: 0.9em;
+    animation: float-in 1.2s 0.15s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  .title-sub {
+    margin-top: 1.2vh;
+    font-weight: 300;
+    font-size: clamp(11px, 1.8vmin, 14px);
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+    color: var(--ink-dim);
+    animation: float-in 1.2s 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  .title-hint {
+    margin-top: 7vh;
+    font-size: 12px;
+    font-weight: 300;
+    letter-spacing: 0.45em;
+    text-indent: 0.45em;
+    color: var(--ink-dim);
+    animation: float-in 1.2s 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both, pulse 2.4s 1.8s ease-in-out infinite;
+  }
+
+  .best-tag {
+    position: absolute;
+    bottom: 4.5vh;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 300;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+    color: var(--ink-dim);
+    animation: float-in 1.2s 0.65s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+
+  /* ---------- game over ---------- */
+  .over-rule {
+    width: 1px;
+    height: 9vh;
+    background: linear-gradient(180deg, transparent, var(--ink-dim), transparent);
+    margin-bottom: 3vh;
+  }
+  .over-label {
+    font-weight: 300;
+    font-size: 13px;
+    letter-spacing: 0.7em;
+    text-indent: 0.7em;
+    color: var(--ink-dim);
+  }
+  .over-score {
+    font-family: 'Shippori Mincho B1', serif;
+    font-weight: 800;
+    font-size: clamp(90px, 20vmin, 180px);
+    line-height: 1.1;
+    text-shadow: 0 8px 60px rgba(20, 10, 40, 0.6);
+  }
+  .over-best {
+    margin-top: 1vh;
+    font-size: 12px;
+    font-weight: 300;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+    color: var(--ink-dim);
+  }
+  .over-best .new {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .over-hint {
+    margin-top: 6vh;
+    font-size: 12px;
+    font-weight: 300;
+    letter-spacing: 0.45em;
+    text-indent: 0.45em;
+    color: var(--ink-dim);
+    animation: pulse 2.4s 0.8s ease-in-out infinite;
+  }
+  .screen.show-over > * { animation: float-in 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+  .screen.show-over > *:nth-child(2) { animation-delay: 0.1s; }
+  .screen.show-over > *:nth-child(3) { animation-delay: 0.2s; }
+  .screen.show-over > *:nth-child(4) { animation-delay: 0.3s; }
+  .screen.show-over > *:nth-child(5) { animation-delay: 0.45s; }
+
+  @keyframes float-in {
+    from { opacity: 0; transform: translateY(26px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  /* side ornament — vertical text */
+  .ornament {
+    position: fixed;
+    right: 3.5vmin;
+    top: 50%;
+    transform: translateY(-50%);
+    writing-mode: vertical-rl;
+    font-family: 'Shippori Mincho B1', serif;
+    font-size: 12px;
+    letter-spacing: 0.9em;
+    color: rgba(246, 234, 216, 0.25);
+    z-index: 28;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="ornament">一段ずつ、心を積む</div>
+
+<div class="ui">
+  <div class="score" id="score">
+    <div class="num" id="scoreNum">0</div>
+    <div class="label">layers</div>
+  </div>
+  <div class="combo" id="combo">◈ perfect</div>
+
+  <div class="screen" id="titleScreen">
+    <div class="title-kanji">積</div>
+    <div class="title-roman">TSUMU</div>
+    <div class="title-sub">a stacking meditation</div>
+    <div class="title-hint">tap or press space to begin</div>
+    <div class="best-tag" id="bestTag"></div>
+  </div>
+
+  <div class="screen hidden" id="overScreen">
+    <div class="over-rule"></div>
+    <div class="over-label">the tower rests</div>
+    <div class="over-score" id="overScore">0</div>
+    <div class="over-best" id="overBest"></div>
+    <div class="over-hint">tap to build again</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------------------------------- setup --------------------------------- */
+
+const H = 1;                 // block height
+const START_SIZE = 3.6;      // base footprint
+const PERFECT_EPS = 0.16;    // snap threshold
+const RANGE = 5.2;           // travel half-distance
+const FRUSTUM = 14;
+
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -60, 120);
+camera.position.set(11, 11, 11);
+
+const ambient = new THREE.AmbientLight(0xa8a0c8, 1.5);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xffd9a8, 2.2);
+sun.position.set(7, 14, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -12;
+sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12;
+sun.shadow.camera.bottom = -12;
+scene.add(sun);
+const sunTarget = new THREE.Object3D();
+scene.add(sunTarget);
+sun.target = sunTarget;
+
+const rim = new THREE.DirectionalLight(0x6a7ade, 0.9);
+rim.position.set(-8, 6, -6);
+scene.add(rim);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  const aspect = w / h;
+  camera.left = -FRUSTUM * aspect / 2;
+  camera.right = FRUSTUM * aspect / 2;
+  camera.top = FRUSTUM / 2;
+  camera.bottom = -FRUSTUM / 2;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ------------------------------ palette ----------------------------------- */
+
+const PALETTE = ['#46549c', '#6e4f9e', '#a4548c', '#d4685f', '#eb9655', '#e9b95a']
+  .map(c => new THREE.Color(c));
+
+function colorAt(layer) {
+  const t = layer * 0.16;
+  const a = Math.floor(t) % PALETTE.length;
+  const b = (a + 1) % PALETTE.length;
+  return PALETTE[a].clone().lerp(PALETTE[b], t % 1);
+}
+
+function makeBlockMesh(sx, sz, layer) {
+  const geo = new THREE.BoxGeometry(sx, H, sz);
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorAt(layer),
+    roughness: 0.55,
+    metalness: 0.05,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/* -------------------------------- audio ----------------------------------- */
+
+let actx = null;
+function audio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function playDrop() {
+  const ctx = audio(), t = ctx.currentTime;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(150, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+  g.gain.setValueAtTime(0.25, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + 0.2);
+}
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+function playPerfect(combo) {
+  const ctx = audio(), t = ctx.currentTime;
+  const f = PENTA[Math.min(combo - 1, PENTA.length - 1)];
+  [f, f * 2].forEach((freq, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(i === 0 ? 0.18 : 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.75);
+  });
+}
+function playOver() {
+  const ctx = audio(), t = ctx.currentTime;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(220, t);
+  o.frequency.exponentialRampToValueAtTime(70, t + 0.9);
+  g.gain.setValueAtTime(0.2, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + 1.05);
+}
+
+/* ------------------------------ game state -------------------------------- */
+
+const ui = {
+  score: document.getElementById('score'),
+  scoreNum: document.getElementById('scoreNum'),
+  combo: document.getElementById('combo'),
+  title: document.getElementById('titleScreen'),
+  over: document.getElementById('overScreen'),
+  overScore: document.getElementById('overScore'),
+  overBest: document.getElementById('overBest'),
+  bestTag: document.getElementById('bestTag'),
+};
+
+let best = Number(localStorage.getItem('tsumu-best') || 0);
+if (best > 0) ui.bestTag.textContent = `best — ${best}`;
+
+let state = 'menu';          // menu | playing | over
+let stack = [];              // { mesh, sx, sz }
+let moving = null;           // { mesh, sx, sz, axis, dir, speed }
+let debris = [];             // { mesh, vy, rx, rz }
+let rings = [];              // { mesh, life }
+let combo = 0;
+let score = 0;
+let camY = 0;                // smoothed camera height
+let camYTarget = 0;
+let zoom = 1, zoomTarget = 1;
+let lookMid = false;
+
+const group = new THREE.Group();
+scene.add(group);
+
+function reset() {
+  group.clear();
+  debris.length = 0;
+  rings.length = 0;
+  stack.length = 0;
+  moving = null;
+  combo = 0;
+  score = 0;
+  camY = 0; camYTarget = 0;
+  zoom = 1; zoomTarget = 1;
+  lookMid = false;
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+
+  // pedestal
+  const base = makeBlockMesh(START_SIZE, START_SIZE, 0);
+  base.scale.y = 4;
+  base.position.y = -1.5 * H;
+  group.add(base);
+  stack.push({ mesh: base, sx: START_SIZE, sz: START_SIZE });
+
+  ui.scoreNum.textContent = '0';
+  spawnBlock();
+}
+
+function spawnBlock() {
+  const prev = stack[stack.length - 1];
+  const layer = stack.length;
+  const axis = layer % 2 === 1 ? 'x' : 'z';
+  const mesh = makeBlockMesh(prev.sx, prev.sz, layer);
+  mesh.position.copy(prev.mesh.position);
+  mesh.position.y = layer * H;
+  mesh.position[axis] -= RANGE;
+  group.add(mesh);
+  moving = {
+    mesh,
+    sx: prev.sx,
+    sz: prev.sz,
+    axis,
+    dir: 1,
+    speed: Math.min(4.4 + layer * 0.09, 10),
+    center: prev.mesh.position[axis],
+  };
+}
+
+function spawnRing(y, sx, sz) {
+  const geo = new THREE.RingGeometry(0.65, 0.72, 48);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xf2c98e, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  const top = stack[stack.length - 1].mesh.position;
+  mesh.position.set(top.x, y - H / 2 + 0.02, top.z);
+  mesh.scale.setScalar(Math.max(sx, sz));
+  group.add(mesh);
+  rings.push({ mesh, life: 0 });
+}
+
+function toDebris(mesh) {
+  debris.push({
+    mesh,
+    vy: 1.5,
+    vx: (Math.random() - 0.5) * 1.5,
+    vz: (Math.random() - 0.5) * 1.5,
+    rx: (Math.random() - 0.5) * 4,
+    rz: (Math.random() - 0.5) * 4,
+  });
+}
+
+function place() {
+  const m = moving;
+  moving = null;
+  const prev = stack[stack.length - 1];
+  const a = m.axis;
+  const size = a === 'x' ? m.sx : m.sz;
+  const delta = m.mesh.position[a] - prev.mesh.position[a];
+  const overlap = size - Math.abs(delta);
+
+  if (overlap <= 0) {
+    // total miss — the block tumbles, tower rests
+    toDebris(m.mesh);
+    gameOver();
+    return;
+  }
+
+  if (Math.abs(delta) <= PERFECT_EPS) {
+    // perfect — snap into alignment
+    m.mesh.position[a] = prev.mesh.position[a];
+    combo++;
+    playPerfect(combo);
+    spawnRing(m.mesh.position.y, m.sx, m.sz);
+    ui.combo.textContent = combo > 1 ? `◈ perfect ×${combo}` : '◈ perfect';
+    ui.combo.classList.add('show');
+  } else {
+    combo = 0;
+    ui.combo.classList.remove('show');
+    playDrop();
+
+    // slice: shrink the placed block, spin off the overhang
+    const sign = Math.sign(delta);
+    const newSize = overlap;
+    const cutSize = Math.abs(delta);
+
+    const placedCenter = prev.mesh.position[a] + delta / 2;
+    const cutCenter = placedCenter + sign * (newSize / 2 + cutSize / 2);
+
+    const layer = stack.length;
+    const psx = a === 'x' ? newSize : m.sx;
+    const psz = a === 'z' ? newSize : m.sz;
+    const placed = makeBlockMesh(psx, psz, layer);
+    placed.position.copy(m.mesh.position);
+    placed.position[a] = placedCenter;
+    group.add(placed);
+
+    const csx = a === 'x' ? cutSize : m.sx;
+    const csz = a === 'z' ? cutSize : m.sz;
+    const cut = makeBlockMesh(csx, csz, layer);
+    cut.position.copy(m.mesh.position);
+    cut.position[a] = cutCenter;
+    group.add(cut);
+    toDebris(cut);
+
+    group.remove(m.mesh);
+    m.mesh.geometry.dispose();
+    m.mesh = placed;
+    m.sx = psx;
+    m.sz = psz;
+  }
+
+  stack.push({ mesh: m.mesh, sx: m.sx, sz: m.sz });
+  score++;
+  ui.scoreNum.textContent = score;
+  ui.scoreNum.classList.add('bump');
+  setTimeout(() => ui.scoreNum.classList.remove('bump'), 130);
+
+  camYTarget = stack.length * H;
+  sun.position.y = camYTarget + 14;
+  sunTarget.position.y = camYTarget;
+
+  spawnBlock();
+}
+
+function gameOver() {
+  state = 'over';
+  playOver();
+  ui.combo.classList.remove('show');
+  ui.score.classList.remove('show');
+
+  const isBest = score > best;
+  if (isBest) {
+    best = score;
+    localStorage.setItem('tsumu-best', best);
+  }
+  ui.overScore.textContent = score;
+  ui.overBest.innerHTML = isBest
+    ? `<span class="new">new best</span>`
+    : `best — ${best}`;
+
+  // pull back to admire the tower
+  lookMid = true;
+  zoomTarget = Math.min(1, 11 / (stack.length * H + 8));
+
+  setTimeout(() => {
+    ui.over.classList.remove('hidden');
+    ui.over.classList.add('show-over');
+  }, 700);
+}
+
+/* -------------------------------- input ----------------------------------- */
+
+let inputLock = false;
+function act() {
+  if (inputLock) return;
+  inputLock = true;
+  setTimeout(() => (inputLock = false), 120);
+
+  audio();
+  if (state === 'menu') {
+    state = 'playing';
+    ui.title.classList.add('hidden');
+    ui.score.classList.add('show');
+    reset();
+  } else if (state === 'playing') {
+    if (moving) place();
+  } else if (state === 'over') {
+    state = 'playing';
+    ui.over.classList.add('hidden');
+    ui.over.classList.remove('show-over');
+    ui.score.classList.add('show');
+    reset();
+  }
+}
+window.addEventListener('pointerdown', act);
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); act(); }
+});
+
+/* --------------------------------- loop ----------------------------------- */
+
+const clock = new THREE.Clock();
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // moving block — constant-speed ping-pong
+  if (moving && state !== 'over') {
+    const m = moving;
+    m.mesh.position[m.axis] += m.dir * m.speed * dt;
+    const off = m.mesh.position[m.axis] - m.center;
+    if (off > RANGE) { m.mesh.position[m.axis] = m.center + RANGE; m.dir = -1; }
+    if (off < -RANGE) { m.mesh.position[m.axis] = m.center - RANGE; m.dir = 1; }
+  }
+
+  // debris physics
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i];
+    d.vy -= 22 * dt;
+    d.mesh.position.y += d.vy * dt;
+    d.mesh.position.x += d.vx * dt;
+    d.mesh.position.z += d.vz * dt;
+    d.mesh.rotation.x += d.rx * dt;
+    d.mesh.rotation.z += d.rz * dt;
+    if (d.mesh.position.y < camY - 26) {
+      group.remove(d.mesh);
+      d.mesh.geometry.dispose();
+      debris.splice(i, 1);
+    }
+  }
+
+  // perfect rings
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.life += dt;
+    const s = r.mesh.scale.x + dt * 7;
+    r.mesh.scale.setScalar(s);
+    r.mesh.material.opacity = Math.max(0, 0.9 - r.life * 1.6);
+    if (r.life > 0.6) {
+      group.remove(r.mesh);
+      r.mesh.geometry.dispose();
+      r.mesh.material.dispose();
+      rings.splice(i, 1);
+    }
+  }
+
+  // camera follow / overview
+  const lookY = lookMid ? (stack.length * H) / 2 : camYTarget;
+  camY += (lookY - camY) * Math.min(1, dt * 3);
+  zoom += (zoomTarget - zoom) * Math.min(1, dt * 2.5);
+  if (Math.abs(zoom - camera.zoom) > 0.0005) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
+  camera.position.set(11, camY + 11, 11);
+  camera.lookAt(0, camY, 0);
+
+  renderer.render(scene, camera);
+}
+
+reset();          // build the pedestal behind the title screen
+state = 'menu';
+moving.speed = 2.2;  // gentle drift on the menu
+tick();
+</script>
+</body>
+</html>
